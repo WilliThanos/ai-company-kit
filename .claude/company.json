@@ -1,0 +1,10 @@
+{
+  "owner_language": "id-casual",
+  "production_trigger": "agent",
+  "default_engineer": "engineer",
+  "external_workers": {
+    "codex": false,
+    "gemini": false
+  },
+  "multi_model_review": false
+}

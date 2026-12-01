@@ -1,0 +1,17 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# AI Company runtime files
+.company/events*.jsonl
+.company/.gate-attempts.json
+.claude/settings.local.json
+
+# Common build output
+node_modules/
+dist/
+build/
+.venv/
+__pycache__/

@@ -1,0 +1,17 @@
+{
+  "target": null,
+  "phase": "idle",
+  "gates": {
+    "G0_brief": "pending",
+    "G1_assessment": "pending",
+    "G2_plan": "pending",
+    "G3_staging": "pending",
+    "G4_production": "pending"
+  },
+  "current_story": null,
+  "quality": {
+    "test_command": null
+  },
+  "open_questions": [],
+  "updated_at": null
+}

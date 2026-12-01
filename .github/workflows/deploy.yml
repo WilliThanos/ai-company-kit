@@ -1,0 +1,60 @@
+name: Deploy
+
+# Staging: every push to main.
+# Production: manual only, after Gate G4, behind the "production" environment approval.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [staging, production]
+        default: staging
+      ref:
+        description: Commit SHA verified on staging (from docs/releases/<version>.md)
+        type: string
+        default: main
+
+permissions:
+  contents: read
+  id-token: write # OIDC federation to the cloud. No long-lived keys in GitHub.
+
+jobs:
+  staging:
+    if: github.event_name == 'push' || inputs.environment == 'staging'
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      # devops-sre (S-000): toolchain setup and cloud auth via OIDC, for example:
+      # - uses: aws-actions/configure-aws-credentials@v4
+      #   with:
+      #     role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
+      #     aws-region: ${{ vars.AWS_REGION }}
+      - run: make ci-setup
+      - run: make deploy-staging
+      - run: make smoke-staging
+
+  production:
+    if: github.event_name == 'workflow_dispatch' && inputs.environment == 'production'
+    runs-on: ubuntu-latest
+    # In repo Settings > Environments > production, set "Required reviewers" to the owner.
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      # devops-sre (S-000): same toolchain and OIDC auth as staging, production role.
+      - run: make ci-setup
+      - run: make deploy-prod
+      - run: make smoke-prod
