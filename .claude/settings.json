@@ -30,7 +30,8 @@
       "Bash(gh workflow run *)",
       "Bash(gh repo view *)",
       "Bash(node .claude/hooks/selftest.mjs)",
-      "Bash(codex exec *)"
+      "Bash(codex exec *)",
+      "Bash(node .claude/workers/run-worker.mjs *)"
     ],
     "deny": [
       "Read(./.env)",

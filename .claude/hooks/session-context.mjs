@@ -15,7 +15,9 @@ const workers = Object.entries(config.external_workers)
 const configLine =
   `Owner config (.claude/company.json): production_trigger=${config.production_trigger}, ` +
   `default_engineer=${config.default_engineer}, external_workers=${workers.length ? workers.join("+") : "none"}, ` +
-  `multi_model_review=${config.multi_model_review}`;
+  `multi_model_review=${config.multi_model_review}, ` +
+  `workers=${Object.keys(config.workers || {}).join("+") || "none"} (default_worker=${config.default_worker || "none"}), ` +
+  `review_panel=${(config.review_panel || []).join("+")}`;
 
 let context;
 if (!state || !state.target) {

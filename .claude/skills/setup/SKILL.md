@@ -12,7 +12,8 @@ and tell the owner exactly what is left. Reply to the owner in Bahasa Indonesia 
 - `node --version` (needs 18 or newer)
 - `git --version`, and `git remote get-url origin`
 - `gh auth status`
-- Optional workers, only report: `codex --version`, `gemini --version`, `uvx --version`
+- Optional workers and reviewers, only report: `codex --version` (needed when `codex` is in `review_panel`), `qwen --version` (needed for `workers`), `gemini --version`, `uvx --version`
+- For each entry in `workers`: report whether its `key_env` variable is set (`[ -n "${VAR:-}" ] && echo set`), never its value. No workers yet: suggest `/add-worker`.
 
 ## 2. Hook self-test
 

@@ -1,6 +1,10 @@
 // PreToolUse guard for Edit/Write/NotebookEdit.
 // Enforces: who may write where (role scopes) and no code before Gate G2.
+import fs from "node:fs";
+import path from "node:path";
 import {
+  bodReportPath,
+  BOD_MARKER,
   readInput,
   projectDir,
   loadState,
@@ -40,7 +44,51 @@ if (rel.startsWith(".company/")) {
         "Report status, decisions and questions in your return contract instead."
     );
   }
+  if (rel === ".company/state.json") checkStateWrite();
   allowSilently();
+}
+
+// state.json must stay valid JSON, and no gate turns "approved" without its Board (BOD) report.
+function checkStateWrite() {
+  const file = path.join(dir, ".company", "state.json");
+  let cur = "";
+  try {
+    cur = fs.readFileSync(file, "utf8");
+  } catch {}
+  let next = ti.content;
+  if (next === undefined) {
+    next = cur;
+    const edits = ti.edits || [ti];
+    for (const e of edits) {
+      if (e.old_string === undefined) continue;
+      next = e.replace_all ? next.split(e.old_string).join(e.new_string) : next.replace(e.old_string, e.new_string);
+    }
+  }
+  let after;
+  try {
+    after = JSON.parse(next).gates || {};
+  } catch {
+    deny(".company/state.json must stay valid JSON (hooks and the dashboard read it).");
+  }
+  let before = {};
+  try {
+    before = JSON.parse(cur).gates || {};
+  } catch {}
+  for (const gate of Object.keys(after)) {
+    if (after[gate] !== "approved" || before[gate] === "approved") continue;
+    const report = bodReportPath(gate);
+    let text = "";
+    try {
+      text = fs.readFileSync(path.join(dir, report), "utf8");
+    } catch {}
+    if (!text.includes(BOD_MARKER) || text.includes("<verdict")) {
+      deny(
+        `Cannot approve ${gate}: the Board report ${report} is missing, has no "${BOD_MARKER}" section, ` +
+          "or the panel verdicts are still template placeholders. " +
+          "Run the reviewer panel and write it from .company/templates/bod-report.md first."
+      );
+    }
+  }
 }
 
 // 3. Main session orchestrates; it does not write product code.
@@ -48,7 +96,7 @@ if (!agent) {
   if (isDocs || rel === "README.md" || rel.startsWith("targets/")) allowSilently();
   deny(
     `The Chief of Staff does not write product code (${rel}). ` +
-      "Delegate to engineer or codex-engineer (app code, tests) or devops-sre (CI, infra, Makefile)."
+      "Delegate to ext-engineer, engineer or codex-engineer (app code, tests) or devops-sre (CI, infra, Makefile)."
   );
 }
 

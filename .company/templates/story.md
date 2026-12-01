@@ -2,7 +2,8 @@
 id: S-001
 title: <short title>
 status: todo            # todo | in_progress | in_review | done | blocked
-owner: engineer         # engineer | codex-engineer | devops-sre
+owner: ext-engineer     # ext-engineer | engineer | codex-engineer | devops-sre
+worker:                 # ext-engineer only: a key of "workers" in .claude/company.json (empty = default_worker)
 covers: [FR-1]
 depends_on: [S-000]
 parallel_safe: false

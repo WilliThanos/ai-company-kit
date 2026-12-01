@@ -31,20 +31,29 @@ export const CONFIG_DEFAULTS = {
   default_engineer: "engineer",
   external_workers: { codex: false, gemini: false },
   multi_model_review: false,
+  // Coding workers on other models, run through .claude/workers/run-worker.mjs. Added with /add-worker.
+  workers: {},
+  default_worker: "",
+  // Independent reviewers at every gate and every story. "claude" is always available.
+  review_panel: ["claude"],
 };
 
 export function loadConfig(dir) {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(dir, ".claude", "company.json"), "utf8"));
     return {
-      ...CONFIG_DEFAULTS,
+      ...structuredClone(CONFIG_DEFAULTS),
       ...raw,
       external_workers: { ...CONFIG_DEFAULTS.external_workers, ...(raw.external_workers || {}) },
     };
   } catch {
-    return { ...CONFIG_DEFAULTS, external_workers: { ...CONFIG_DEFAULTS.external_workers } };
+    return structuredClone(CONFIG_DEFAULTS);
   }
 }
+
+// Gate key -> required Board (BOD) report. The gate cannot be set to "approved" without it.
+export const bodReportPath = (gate) => `docs/bod/${gate}.md`;
+export const BOD_MARKER = "## Panel verdicts";
 
 // Agents allowed to change product code (after G2, in a build phase).
 export const CODE_WRITERS = new Set(["engineer", "codex-engineer", "devops-sre"]);

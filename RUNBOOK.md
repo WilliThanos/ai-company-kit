@@ -56,7 +56,7 @@ Di dalam Claude Code, berurutan:
 |---|---|
 | (pertama kali) | Dialog trust folder → pilih trust |
 | `/status` | Setting sources ada "Project settings" |
-| `/agents` | 9 agent: analyst, architect, product-manager, engineer, codex-engineer, gemini-researcher, qa-engineer, security-reviewer, devops-sre |
+| *"sebutin subagent project yang tersedia"* | 12 agent: analyst, architect, product-manager, engineer, ext-engineer, codex-engineer, gemini-researcher, qa-engineer, board-reviewer, codex-reviewer, security-reviewer, devops-sre (`/agents` udah nggak ada di Claude Code baru) |
 | `/setup` | Preflight ✅, self-test `ALL PASSED`, tawaran setup GitHub → pilih **Apply** |
 
 ✅ Lanjut kalau `/setup` bilang environments `staging` + `production` dan branch protection udah kebuat.
@@ -132,27 +132,34 @@ Baca usulan di `docs/lessons.md`. Yang lu setujuin, lu sendiri yang edit di `CLA
 
 ---
 
-## Fase H. Nyalain multi-model (setelah satu siklus mulus)
+## Fase H. Worker luar dan reviewer Codex
 
-1. Install dan login:
+Default template: `default_engineer: ext-engineer`, `review_panel: ["claude", "codex"]`.
+Sebelum ini kepasang, story jatuh ke Claude `engineer` dan gate cuma di-review Claude
+(dicatat di laporan BOD), jadi pipeline tetap jalan.
+
+1. Reviewer Codex:
    ```bash
    npm install -g @openai/codex && codex login          # atau set CODEX_API_KEY
-   npm install -g @google/gemini-cli && gemini          # login Google, atau set GEMINI_API_KEY
    ```
-2. Edit `.claude/company.json`:
-   ```json
-   "external_workers": { "codex": true, "gemini": true },
-   "default_engineer": "codex-engineer"
+2. Worker luar (DeepSeek, Qwen, dll.):
+   ```bash
+   npm install -g @qwen-code/qwen-code
    ```
-   (`default_engineer` opsional. Biarin `engineer` kalau mau Claude tetap ngoding.)
-3. Review multi-model di G2 lewat PAL MCP (butuh `uv`):
+   Taruh key di `~/.zshrc` (misalnya `export OPENROUTER_API_KEY=...`), restart `claude`, terus
+   `/add-worker deepseek`. Lu ditanya provider, model ID, nama env var, terus dikasih JSON buat
+   ditempel ke `.claude/company.json`. Ulangi buat `qwen` atau worker lain.
+3. Opsional, Codex atau Gemini sebagai *penulis* kode / peneliti: `external_workers` di
+   `company.json` (`codex-engineer`, `gemini-researcher`). Kalau Codex yang nulis story, story
+   itu cuma di-review Claude.
+4. Opsional, review multi-model tambahan di G2 lewat PAL MCP (butuh `uv`):
    ```bash
    cp .mcp.json.example .mcp.json
    export GEMINI_API_KEY=...   # taruh di ~/.zshrc atau ~/.bashrc, bukan di repo
    export OPENAI_API_KEY=...
    ```
    Set `"multi_model_review": true`, restart `claude`, approve server `pal` waktu ditanya.
-4. `/setup` lagi buat cek semuanya kebaca.
+5. `/setup` lagi buat cek semuanya kebaca.
 
 ---
 
@@ -166,4 +173,6 @@ Baca usulan di `docs/lessons.md`. Yang lu setujuin, lu sendiri yang edit di `CLA
 | `/setup` gagal bikin environment `production` | Repo private di plan Free/Pro/Team | Public-in repo, atau `production_trigger: owner` |
 | Deploy gagal `AssumeRoleWithWebIdentity` | Trust policy OIDC nggak cocok sama repo/environment | Cek `sub` di trust policy (Fase D) |
 | `codex-engineer` blocked | Codex belum login, atau `external_workers.codex` masih false | `codex login`, cek `company.json` |
+| Story dikerjain Claude padahal ada worker | Runner exit 3: `qwen` belum ke-install, atau env var key belum ke-set di shell yang jalanin `claude` | `qwen --version`, `node .claude/workers/run-worker.mjs <worker> --ping` |
+| Gate ditolak "Board report missing" | `docs/bod/<gate>.md` belum ditulis atau verdict masih placeholder | Itu guardrail: CoS harus jalanin panel review dulu |
 | Story gagal QA 3 kali | Story kegedean atau AC nggak jelas | Pilih "rethink" di eskalasi, minta PM pecah story-nya |

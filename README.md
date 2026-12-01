@@ -14,7 +14,7 @@ testing, staging, sampai production. Lu cuma diminta keputusan di gate yang pent
   Operate. Tiap fase punya artefak dan gate.
 - **Artefak sebagai kontrak.** Brief, assessment, PRD, arsitektur, ADR, story, release doc.
   Agent baca file, bukan ngandelin ingatan chat.
-- **Guardrail dipaksa hooks** (dites 100 kasus, `node .claude/hooks/selftest.mjs`):
+- **Guardrail dipaksa hooks** (dites 146 kasus, `node .claude/hooks/selftest.mjs`):
   - kode dikunci sampai G2 (plan) lu approve;
   - tiap role cuma boleh nulis di wilayahnya, Chief of Staff nggak boleh ngoding;
   - file aturan (`CLAUDE.md`, `AGENTS.md`, `.claude/`, `.mcp.json`) nggak bisa diedit agent;
@@ -27,6 +27,25 @@ testing, staging, sampai production. Lu cuma diminta keputusan di gate yang pent
 - **Production dua kunci:** G4 di Claude + approval environment `production` di GitHub
   (atau lu sendiri yang trigger, lewat `production_trigger: owner`).
 - **Event log buat dashboard:** `.company/events.jsonl`.
+
+## Yang baru di v3: worker luar, review lintas model, laporan BOD
+
+- **Yang ngoding model lain.** `ext-engineer` (Claude) cuma jadi tech lead: kasih task, baca
+  diff, jalanin test, bikin PR. Kodenya ditulis worker luar (DeepSeek, Qwen, atau endpoint
+  OpenAI-compatible apa aja) lewat `.claude/workers/run-worker.mjs` (Qwen Code CLI, mode
+  `auto-edit`, sandbox di macOS). Hook ngelarang `ext-engineer` nulis kode sendiri.
+  Tambah worker pakai `/add-worker`: lu ditanya provider (OpenRouter, DeepSeek, DashScope,
+  self-hosted, dll.), model ID, dan nama env var key-nya.
+- **Yang review dua model.** `review_panel: ["claude", "codex"]`: `board-reviewer` (Claude)
+  dan `codex-reviewer` (Codex, `--sandbox read-only`) review blind dan paralel, di tiap gate
+  dan tiap story. Author nggak pernah review kerjaannya sendiri.
+- **Laporan BOD tiap gate (G0–G4)** di `docs/bod/<gate>.md`: cek ke target, opsi dengan pro
+  dan kontra, kelebihan dan kekurangan, verdict tiap reviewer, di mana mereka nggak setuju,
+  klaim yang belum kebukti. Hook nolak gate di-set `approved` kalau laporannya belum ada.
+- **Anti-halu:** tiap klaim wajib ada bukti (path, command + hasil, kutipan), yang nggak ada
+  buktinya masuk "Unverified". Aturan kejujuran di `AGENTS.md` berlaku buat semua model.
+- **Fallback:** worker luar mati (key habis, CLI error, belum ada worker) → story dikerjain
+  Claude `engineer`, dan itu dicatat di story dan laporan BOD.
 
 ## Yang baru di v2
 
@@ -52,9 +71,11 @@ targets/001-waitlist.md  target pertama, siap dipakai
 .claude/
   company.json           config owner
   settings.json          permissions + hooks
-  agents/                analyst, architect, product-manager, engineer, codex-engineer,
-                         gemini-researcher, qa-engineer, security-reviewer, devops-sre
-  skills/                /setup, /target, /next-step, /progress, /retro
+  agents/                analyst, architect, product-manager, engineer, ext-engineer,
+                         codex-engineer, gemini-researcher, qa-engineer, board-reviewer,
+                         codex-reviewer, security-reviewer, devops-sre
+  workers/run-worker.mjs satu-satunya jalan buat worker luar (DeepSeek, Qwen, ...)
+  skills/                /setup, /add-worker, /target, /next-step, /progress, /retro
   hooks/                 phase-guard, bash-guard, quality-gate, event-log, session-context, selftest
 .company/
   state.json             cockpit: fase, gate, story aktif, pertanyaan terbuka
@@ -68,7 +89,10 @@ targets/001-waitlist.md  target pertama, siap dipakai
 | Key | Nilai | Artinya |
 |---|---|---|
 | `production_trigger` | `agent` / `owner` | Siapa yang nge-trigger workflow production setelah G4 |
-| `default_engineer` | `engineer` / `codex-engineer` | Siapa yang ngoding story secara default |
+| `default_engineer` | `ext-engineer` / `engineer` / `codex-engineer` | Siapa yang ngoding story secara default |
+| `workers` | `{ "<nama>": {provider, base_url, model, key_env, cli} }` | Worker luar, diisi lewat `/add-worker` |
+| `default_worker` | nama worker | Worker default buat `ext-engineer` |
+| `review_panel` | `["claude", "codex"]` | Reviewer independen di tiap gate dan story |
 | `external_workers.codex` | `true` / `false` | Boleh pakai Codex CLI |
 | `external_workers.gemini` | `true` / `false` | Boleh pakai Gemini CLI |
 | `multi_model_review` | `true` / `false` | Review arsitektur multi-model (PAL MCP) sebelum G2 |

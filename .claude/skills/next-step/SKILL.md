@@ -11,6 +11,10 @@ Update the state file after every step. Give the owner a one-line update at mile
 
 Use the delegation template and parse the return contract exactly as CLAUDE.md describes.
 
+Every gate below (G0 to G4) follows the **Gate protocol** in CLAUDE.md: blind panel review by
+every reviewer in `review_panel`, then the Board report `docs/bod/<gate key>.md`, then the
+owner question. A hook refuses to set a gate to `approved` without that report.
+
 ## idle
 Tell the owner to start with `/target <goal>` or `/target targets/<file>.md`.
 
@@ -59,11 +63,15 @@ Loop until every MVP story is `done`:
    WIP limit 1 unless the story says `parallel_safe: true`.
 2. Delegate to the story's `owner`:
    - `S-000` → `devops-sre`. When done, set `quality.test_command` (usually `make test`).
+   - `ext-engineer`: pass the worker (story `worker:`, else `default_worker`). If no worker is
+     configured or the runner reports `blocked`, re-delegate to `engineer` and record the
+     fallback in the story file.
    - `codex-engineer` only if `external_workers.codex` is true; otherwise use `engineer`.
-3. Then `qa-engineer` on the same branch.
-   - **PASS**: `gh pr checks <pr> --watch`; when green, `gh pr merge <pr> --squash --delete-branch`;
-     set the story to `done`.
-   - **FAIL**: send the QA report back to the same owner. After 3 failed cycles on one story,
+3. Then, in parallel and blind, on the same branch: `qa-engineer`, plus `codex-reviewer` if
+   `codex` is in `review_panel` and Codex did not write the story (CLAUDE.md rule 10).
+   - **PASS** (QA PASS and no open critical/high reviewer finding): `gh pr checks <pr> --watch`;
+     when green, `gh pr merge <pr> --squash --delete-branch`; set the story to `done`.
+   - **FAIL**: send both reports back to the same owner. After 3 failed cycles on one story,
      escalate to the owner.
 4. Update `current_story` and the story frontmatter after each step.
 When all MVP stories are done: `phase` = `staging`.
@@ -73,8 +81,9 @@ When all MVP stories are done: `phase` = `staging`.
 2. Delegate in parallel: `devops-sre` (release doc `docs/releases/<version>.md` with the
    verified commit SHA, rollback plan), `qa-engineer` (staging verification),
    `security-reviewer` (release review).
-3. If all three pass: set `G3_staging` = `approved` and log it. If not, create fix stories and
-   go back to `implementation`.
+3. If all three pass: run the panel and write `docs/bod/G3_staging.md` (no owner question for
+   G3), then set `G3_staging` = `approved` and log it. If not, create fix stories and go back
+   to `implementation`.
 4. **G4 gate** with the owner: what ships, test and security results, risks, rollback plan,
    and how production will be started.
 5. On approval: set `G4_production` = `approved`, `phase` = `production`, then:

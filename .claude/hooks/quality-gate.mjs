@@ -1,4 +1,4 @@
-// SubagentStop gate: when engineer, codex-engineer or devops-sre tries to finish during a build phase,
+// SubagentStop gate: when engineer, codex-engineer, ext-engineer or devops-sre tries to finish during a build phase,
 // run the project's test command. Failing tests send the agent back to work.
 // After 3 failed attempts the agent may stop, and must report STATUS: blocked.
 import fs from "node:fs";
@@ -9,7 +9,7 @@ import { readInput, projectDir, loadState, CODE_PHASES } from "./_lib.mjs";
 const MAX_ATTEMPTS = 3;
 const input = readInput();
 const agent = input.agent_type;
-if (!["engineer", "codex-engineer", "devops-sre"].includes(agent)) process.exit(0);
+if (!["engineer", "codex-engineer", "ext-engineer", "devops-sre"].includes(agent)) process.exit(0);
 
 const dir = projectDir(input);
 const state = loadState(dir);

@@ -84,21 +84,53 @@ const rules = [
     reason: "Reading .env files is blocked. Ask for the variable name you need, not its value.",
   },
 
+  // ---------- company state ----------
+  {
+    test: /(\bsed\s+-i\b[^|;&]*|\btee\s+(-a\s+)?|[^0-9&]>>?\s*|\b(mv|cp)\s+\S+\s+)\S*\.company\/state\.json|state\.json[^;&]*writeFile|writeFile[^;&]*state\.json/,
+    reason: "Update .company/state.json with the Edit/Write tools only, so the gate checks (Board report) run.",
+  },
+
+  // ---------- reviewer panel: Codex reads, never writes ----------
+  {
+    test: /\bcodex\b(\s+\S+)*\s+(exec|e)\b/,
+    when: () => agent === "codex-reviewer" && !(config.review_panel || []).includes("codex"),
+    reason: "Codex is not in review_panel in .claude/company.json. Report STATUS: blocked so the Claude reviewer covers alone.",
+  },
+  {
+    test: /\bcodex\b(\s+\S+)*\s+(exec|e)\b/,
+    when: () => agent === "codex-reviewer" && !/--sandbox[= ]read-only\b|\s-s\s+read-only\b/.test(cmd),
+    reason: "codex-reviewer runs Codex only with --sandbox read-only.",
+  },
+
   // ---------- external AI workers ----------
   {
     test: /\bcodex\b(\s+\S+)*\s+(exec|e)\b/,
-    when: () => !config.external_workers.codex,
+    when: () => agent !== "codex-reviewer" && !config.external_workers.codex,
     reason: "Codex is disabled in .claude/company.json (external_workers.codex = false). Use engineer instead.",
   },
   {
     test: /\bcodex\b(\s+\S+)*\s+(exec|e)\b/,
-    when: () => agent !== "codex-engineer",
-    reason: "Only the codex-engineer agent may run Codex.",
+    when: () => agent !== "codex-engineer" && agent !== "codex-reviewer",
+    reason: "Only the codex-engineer (writes) and codex-reviewer (read-only) agents may run Codex.",
   },
   {
     test: /\bcodex\b(\s+\S+)*\s+(exec|e)\b/,
-    when: () => !codeUnlocked(state),
+    when: () => agent === "codex-engineer" && !codeUnlocked(state),
     reason: "Codex writes code, and code is locked until G2 is approved and the phase is implementation.",
+  },
+  {
+    test: /\bqwen\b(\s+\S+)*\s+(-p|--prompt)\b|\|\s*qwen\b/,
+    reason: "Run external workers only through: node .claude/workers/run-worker.mjs <worker>",
+  },
+  {
+    test: /\brun-worker\.mjs\b(?![^|;&]*--ping)/,
+    when: () => agent !== "ext-engineer",
+    reason: "Only the ext-engineer agent may run an external coding worker (other agents may use --ping).",
+  },
+  {
+    test: /\brun-worker\.mjs\b(?![^|;&]*--ping)/,
+    when: () => !codeUnlocked(state),
+    reason: "External workers write code, and code is locked until G2 is approved and the phase is implementation.",
   },
   {
     test: /\bcodex\b.*(--dangerously-bypass-approvals-and-sandbox|--yolo|danger-full-access)/,

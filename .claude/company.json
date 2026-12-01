@@ -1,10 +1,13 @@
 {
   "owner_language": "id-casual",
   "production_trigger": "owner",
-  "default_engineer": "engineer",
+  "default_engineer": "ext-engineer",
   "external_workers": {
     "codex": false,
     "gemini": false
   },
-  "multi_model_review": false
+  "multi_model_review": false,
+  "workers": {},
+  "default_worker": "",
+  "review_panel": ["claude", "codex"]
 }

@@ -67,10 +67,10 @@ const expect = (name, got, want) => {
   if (!ok) fail++;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}  -> ${got}${ok ? "" : ` (want ${want})`}`);
 };
-const write = (file, agent) => ({
+const write = (file, agent, content = file.endsWith(".json") ? "{}" : "x") => ({
   hook_event_name: "PreToolUse",
   tool_name: "Write",
-  tool_input: { file_path: path.isAbsolute(file) ? file : path.join(proj, file), content: "x" },
+  tool_input: { file_path: path.isAbsolute(file) ? file : path.join(proj, file), content },
   ...(agent ? { agent_type: agent, agent_id: "a1" } : {}),
 });
 const pg = (n, f, a, w) => expect(n, decision(run("phase-guard.mjs", write(f, a))), w);
@@ -118,6 +118,37 @@ try {
   pg("general-purpose code", "src/x.ts", "general-purpose", "deny");
   pg("main writes code", "src/x.ts", null, "deny");
   pg("qa writes tests", "tests/x.test.ts", "qa-engineer", "deny");
+  pg("ext-engineer cannot write code itself", "src/x.ts", "ext-engineer", "deny");
+  pg("ext-engineer updates story file", "docs/stories/S-001.md", "ext-engineer", "allow");
+  pg("board-reviewer writes review", "docs/reviews/G1_assessment-claude.md", "board-reviewer", "allow");
+  pg("board-reviewer writes code", "src/x.ts", "board-reviewer", "deny");
+  pg("codex-reviewer writes code", "src/x.ts", "codex-reviewer", "deny");
+
+  console.log("== phase-guard: Board report before gate approval ==");
+  setState({ phase: "assessment", gates: { G0_brief: "approved" } });
+  const cur = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  const approveG1 = JSON.stringify({ ...cur, phase: "planning", gates: { ...cur.gates, G1_assessment: "approved" } });
+  const stateWrite = (content) => decision(run("phase-guard.mjs", write(".company/state.json", null, content)));
+  const stateEdit = (old_string, new_string) =>
+    decision(run("phase-guard.mjs", {
+      hook_event_name: "PreToolUse",
+      tool_name: "Edit",
+      tool_input: { file_path: stateFile, old_string, new_string },
+    }));
+  expect("state: invalid JSON", stateWrite("{nope"), "deny");
+  expect("state: non-gate change", stateWrite(JSON.stringify({ ...cur, current_story: "S-000" })), "allow");
+  expect("state: re-saving an already approved gate", stateWrite(JSON.stringify(cur)), "allow");
+  expect("state: approve G1 without report", stateWrite(approveG1), "deny");
+  expect("state: approve G1 via Edit without report", stateEdit('"G1_assessment":"pending"', '"G1_assessment":"approved"'), "deny");
+  expect("state: reject G1 needs no report", stateWrite(JSON.stringify({ ...cur, gates: { ...cur.gates, G1_assessment: "rejected" } })), "allow");
+  const bodDir = path.join(proj, "docs", "bod");
+  fs.mkdirSync(bodDir, { recursive: true });
+  fs.copyFileSync(path.join(proj, ".company", "templates", "bod-report.md"), path.join(bodDir, "G1_assessment.md"));
+  expect("state: report is the untouched template", stateWrite(approveG1), "deny");
+  fs.writeFileSync(path.join(bodDir, "G1_assessment.md"), "# Board report\n## Panel verdicts\n- **Claude:** APPROVE (high)\n- **Codex:** APPROVE WITH CHANGES (medium)\n");
+  expect("state: approve G1 with filled report", stateWrite(approveG1), "allow");
+  expect("state: approve G1 via Edit with report", stateEdit('"G1_assessment":"pending"', '"G1_assessment":"approved"'), "allow");
+  expect("state: approving G1 and G2 at once, G2 report missing", stateWrite(JSON.stringify({ ...cur, gates: { ...cur.gates, G1_assessment: "approved", G2_plan: "approved" } })), "deny");
 
   console.log("== bash-guard: core ==");
   setState({ phase: "staging" });
@@ -173,6 +204,63 @@ try {
   expect("gemini yolo mode", bash('gemini -p "fix it" --yolo', "gemini-researcher"), "deny");
   setConfig();
 
+  console.log("== bash-guard: reviewer panel (Codex read-only) ==");
+  const codexReview = 'codex exec --sandbox read-only "Review docs/01-assessment.md"';
+  setState({ phase: "assessment" });
+  expect("codex review not in panel", bash(codexReview, "codex-reviewer"), "deny");
+  setConfig({ review_panel: ["claude", "codex"] });
+  expect("codex-reviewer read-only before G2", bash(codexReview, "codex-reviewer"), "allow");
+  expect("codex-reviewer heredoc prompt", bash("codex exec --sandbox read-only \"$(cat <<'EOF'\nreview\nEOF\n)\"", "codex-reviewer"), "allow");
+  expect("codex-reviewer without read-only", bash('codex exec --sandbox workspace-write "x"', "codex-reviewer"), "deny");
+  expect("codex-reviewer no sandbox flag", bash('codex exec "x"', "codex-reviewer"), "deny");
+  expect("engineer runs a read-only codex review", bash(codexReview, "engineer"), "deny");
+  expect("codex-reviewer full access", bash('codex exec --sandbox read-only --dangerously-bypass-approvals-and-sandbox "x"', "codex-reviewer"), "deny");
+  setConfig();
+
+  console.log("== bash-guard: external coding workers ==");
+  const workerRun = "node .claude/workers/run-worker.mjs deepseek <<'EOF'\nImplement AC-1\nEOF";
+  setState({ phase: "planning" });
+  expect("worker before G2", bash(workerRun, "ext-engineer"), "deny");
+  expect("worker ping before G2", bash("node .claude/workers/run-worker.mjs deepseek --ping"), "allow");
+  setState({ phase: "implementation", gates: { G2_plan: "approved" } });
+  expect("worker by ext-engineer after G2", bash(workerRun, "ext-engineer"), "allow");
+  expect("worker by engineer", bash(workerRun, "engineer"), "deny");
+  expect("worker by main session", bash(workerRun), "deny");
+  expect("qwen called directly", bash('qwen -p "write code" --approval-mode yolo', "ext-engineer"), "deny");
+  expect("qwen piped directly", bash("echo hi | qwen", "ext-engineer"), "deny");
+  expect("qwen --version fine", bash("qwen --version"), "allow");
+
+  console.log("== bash-guard: state.json only through Edit/Write ==");
+  for (const [c, w] of [
+    ["cat .company/state.json", "allow"],
+    ["cat .company/state.json 2>/dev/null", "allow"],
+    ["jq . .company/state.json", "allow"],
+    ["cp .company/state.json /tmp/backup.json", "allow"],
+    ['echo "{}" > .company/state.json', "deny"],
+    ["sed -i '' 's/pending/approved/' .company/state.json", "deny"],
+    ["jq '.gates.G2_plan=\"approved\"' .company/state.json | tee .company/state.json", "deny"],
+    ["mv /tmp/s.json .company/state.json", "deny"],
+    [`node -e 'require("fs").writeFileSync(".company/state.json","{}")'`, "deny"],
+  ]) expect(`bash: ${c}`, bash(c), w);
+
+  console.log("== run-worker ==");
+  const runner = path.join(proj, ".claude", "workers", "run-worker.mjs");
+  const rw = (args, env = {}) =>
+    spawnSync(process.execPath, [runner, ...args], {
+      input: "task",
+      env: { ...process.env, CLAUDE_PROJECT_DIR: proj, ...env },
+      encoding: "utf8",
+    });
+  setConfig({ workers: { ds: { provider: "openrouter", base_url: "https://example.invalid/v1", model: "m", key_env: "SELFTEST_KEY_UNSET" } } });
+  expect("runner: no worker name", rw([]).status, 2);
+  expect("runner: unknown worker", rw(["nope"]).status, 2);
+  const unset = rw(["ds"], { SELFTEST_KEY_UNSET: "" });
+  expect("runner: key env unset -> blocked", unset.status, 3);
+  expect("runner: never prints key values", unset.stderr.includes("SELFTEST_KEY_UNSET") && !unset.stderr.includes("secret"), true);
+  setConfig({ workers: { ds: { provider: "x", base_url: "https://example.invalid/v1", key_env: "K" } } });
+  expect("runner: worker missing model", rw(["ds"]).status, 2);
+  setConfig();
+
   console.log("== quality-gate ==");
   const stop = (agent, id = "e1") => run("quality-gate.mjs", { hook_event_name: "SubagentStop", agent_type: agent, agent_id: id });
   setState({ phase: "implementation", gates: { G2_plan: "approved" }, quality: { test_command: "echo boom && exit 1" } });
@@ -183,6 +271,7 @@ try {
   expect("reason carries test output", JSON.parse(r2.out).reason.includes("boom") && JSON.parse(r2.out).reason.includes("2/3"), true);
   expect("engineer failing #3 -> released with warning", decision(stop("engineer")), "system");
   expect("codex-engineer failing is gated too", decision(stop("codex-engineer", "c1")), "block");
+  expect("ext-engineer failing is gated too", decision(stop("ext-engineer", "x1")), "block");
   setState({ phase: "implementation", gates: { G2_plan: "approved" }, quality: { test_command: "node -e \"process.exit(0)\"" } });
   expect("engineer passing", decision(stop("engineer")), "allow");
   setState({ phase: "implementation", gates: { G2_plan: "approved" }, quality: { test_command: null } });
@@ -217,6 +306,9 @@ try {
   ctx = JSON.parse(run("session-context.mjs", { hook_event_name: "SessionStart" }).out).hookSpecificOutput.additionalContext;
   expect("context has target, phase, question", ctx.includes("Waitlist") && ctx.includes("planning") && ctx.includes("Pick DB"), true);
   expect("context has owner config", ctx.includes("production_trigger=owner") && ctx.includes("external_workers=codex"), true);
+  setConfig({ workers: { deepseek: {} }, default_worker: "deepseek", review_panel: ["claude", "codex"] });
+  ctx = JSON.parse(run("session-context.mjs", { hook_event_name: "SessionStart" }).out).hookSpecificOutput.additionalContext;
+  expect("context has workers and review panel", ctx.includes("workers=deepseek") && ctx.includes("review_panel=claude+codex"), true);
 } finally {
   fs.rmSync(proj, { recursive: true, force: true });
 }
