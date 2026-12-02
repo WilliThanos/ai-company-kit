@@ -82,6 +82,7 @@ targets/001-waitlist.md  target pertama, siap dipakai
   decisions.md           log keputusan
   templates/             brief, assessment, PRD, arsitektur, ADR, story, release
 .github/workflows/       ci.yml, deploy.yml (staging otomatis, prod manual + approval)
+                         kit-verify.yml: cuma jalan di repo kit
 ```
 
 ## Config owner (`.claude/company.json`)
@@ -105,7 +106,9 @@ File ini owner-managed: edit manual, agent nggak bisa ngubah.
   sandbox-nya) secara teknis masih bisa nulis file lewat shell. Penahannya: instruksi, QA
   independen, CI, dan branch protection. Jangan matiin branch protection.
 - Semua jalan pakai kuota Claude lu, plus kuota Codex/Gemini kalau dinyalain.
-- Template Makefile dan workflow sengaja gagal sampai S-000 selesai.
+- Template Makefile dan workflow sengaja gagal sampai S-000 selesai. Di repo kit ini sendiri
+  `ci.yml` dan `deploy.yml` di-skip; check `verify` diganti `kit-verify.yml` (self-test + cek JSON),
+  yang otomatis di-skip di project hasil template, jadi `verify` di sana tetap merah sampai S-000.
 - Kit ini udah dites di level hook dan config (`claude doctor` bersih, self-test lulus semua),
   tapi siklus penuh dengan model baru kebukti setelah run pertama lu.
 
