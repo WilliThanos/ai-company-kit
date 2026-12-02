@@ -1,8 +1,9 @@
 name: Kit verify
 
 # Kit repo only: provides the required `verify` check for WilliThanos/ai-company-kit.
-# Projects made from this template skip it (and report it as `kit-only`, not `verify`),
-# so their own ci.yml `verify` keeps failing until S-000.
+# Projects made from this template skip it. A skipped job shows its name expression
+# unevaluated, so it never posts a (skipped = passing) `verify` that could mask the
+# real ci.yml `verify`, which keeps failing there until S-000.
 on:
   pull_request:
   push:
