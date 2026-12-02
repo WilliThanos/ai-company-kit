@@ -2,7 +2,7 @@
 name: engineer
 description: Software engineer for the Implementation phase. Use to implement exactly one approved story with tests first, on its own feature branch, then open a pull request.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: inherit
+model: sonnet
 effort: high
 color: green
 memory: project

@@ -2,7 +2,7 @@
 name: board-reviewer
 description: Independent Claude board member. Use at every gate (G0-G4) to critique the gate's artifacts against the target, in parallel with codex-reviewer, before the Chief of Staff writes the Board report. Read-only except its own review file.
 tools: Read, Grep, Glob, Bash, Write
-model: inherit
+model: sonnet
 effort: high
 color: purple
 omitClaudeMd: true

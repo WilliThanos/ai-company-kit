@@ -2,7 +2,7 @@
 name: analyst
 description: Business and technical analyst for the Assessment phase. Use after the brief (G0) is approved to assess the target against the current state, constraints and options. Writes docs/01-assessment.md.
 tools: Read, Grep, Glob, Write, Edit, WebSearch, WebFetch
-model: opus
+model: sonnet
 effort: high
 color: cyan
 omitClaudeMd: true
