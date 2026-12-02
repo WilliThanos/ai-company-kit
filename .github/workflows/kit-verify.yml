@@ -1,0 +1,29 @@
+name: Kit verify
+
+# Kit repo only: provides the required `verify` check for WilliThanos/ai-company-kit.
+# Projects made from this template skip it. A skipped job shows its name expression
+# unevaluated, so it never posts a (skipped = passing) `verify` that could mask the
+# real ci.yml `verify`, which keeps failing there until S-000.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'WilliThanos/ai-company-kit'
+    name: ${{ github.repository == 'WilliThanos/ai-company-kit' && 'verify' || 'kit-only' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JSON config
+        run: |
+          for f in .claude/*.json .company/*.json .mcp.json.example; do node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$f" || { echo "invalid JSON: $f"; exit 1; }; done
+      - run: node .claude/hooks/selftest.mjs
