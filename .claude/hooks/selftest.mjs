@@ -181,6 +181,33 @@ try {
   ];
   for (const [c, w] of core) expect(`bash: ${c}`, bash(c), w);
 
+  console.log("== bash-guard: local branch protection (push from main, merge needs green CI) ==");
+  spawnSync("git", ["init", "-q", "-b", "main"], { cwd: proj });
+  expect("bash: git push while on main", bash("git push"), "deny");
+  expect("bash: git push -u origin feat/x while on main", bash("git push -u origin feat/x"), "deny");
+  spawnSync("git", ["symbolic-ref", "HEAD", "refs/heads/feat/x"], { cwd: proj });
+  expect("bash: git push while on feat/x", bash("git push"), "allow");
+  fs.rmSync(path.join(proj, ".git"), { recursive: true, force: true });
+  const fakeBin = fs.mkdtempSync(path.join(os.tmpdir(), "fake-gh-"));
+  const ghLog = path.join(fakeBin, "args.txt");
+  fs.writeFileSync(path.join(fakeBin, "gh"), `#!/bin/sh\necho "$@" > "${ghLog}"\nexit \${FAKE_GH_EXIT:-0}\n`, { mode: 0o755 });
+  const realPath = process.env.PATH;
+  process.env.PATH = `${fakeBin}${path.delimiter}${realPath}`;
+  const merge = (c, exit) => ((process.env.FAKE_GH_EXIT = String(exit)), bash(c));
+  const ghArgs = () => fs.readFileSync(ghLog, "utf8").trim();
+  expect("bash: gh pr merge, checks green", merge("gh pr merge 19 --squash --delete-branch", 0), "allow");
+  expect("  checks asked for PR 19", ghArgs(), "pr checks 19");
+  expect("bash: gh pr merge -R, checks green", merge("gh pr merge 19 -R o/r --squash", 0), "allow");
+  expect("  checks asked with repo", ghArgs(), "pr checks 19 -R o/r");
+  expect("bash: gh pr merge --subject with spaces", merge('gh pr merge --squash --subject "feat: x 42" 19', 0), "allow");
+  expect("  PR number found after quoted subject", ghArgs(), "pr checks 19");
+  expect("bash: gh pr merge, checks pending", merge("gh pr merge 19 --squash", 8), "deny");
+  expect("bash: gh pr merge, checks failed", merge("gh pr merge 19 --squash", 1), "deny");
+  expect("bash: gh pr merge --admin, even if green", merge("gh pr merge 19 --admin --squash", 0), "deny");
+  expect("bash: merge through gh api", bash("gh api -X PUT repos/o/r/pulls/19/merge"), "deny");
+  process.env.PATH = realPath;
+  delete process.env.FAKE_GH_EXIT;
+
   console.log("== bash-guard: production trigger ==");
   setState({ phase: "production", gates: { G2_plan: "approved", G4_production: "approved" } });
   expect("agent mode, G4 approved: trigger prod", bash("gh workflow run deploy.yml -f environment=production -f ref=abc123"), "allow");
