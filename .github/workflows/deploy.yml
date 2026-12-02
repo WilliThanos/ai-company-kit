@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   staging:
-    if: github.event_name == 'push' || inputs.environment == 'staging'
+    if: github.repository != 'WilliThanos/ai-company-kit' && (github.event_name == 'push' || inputs.environment == 'staging')
     runs-on: ubuntu-latest
     environment: staging
     concurrency:
@@ -43,7 +43,7 @@ jobs:
       - run: make smoke-staging
 
   production:
-    if: github.event_name == 'workflow_dispatch' && inputs.environment == 'production'
+    if: github.repository != 'WilliThanos/ai-company-kit' && github.event_name == 'workflow_dispatch' && inputs.environment == 'production'
     runs-on: ubuntu-latest
     # In repo Settings > Environments > production, set "Required reviewers" to the owner.
     environment: production
