@@ -1,0 +1,9 @@
+name: Probe (temporary)
+on: pull_request
+jobs:
+  probe:
+    if: github.repository != 'WilliThanos/ai-company-kit'
+    name: ${{ github.repository == 'WilliThanos/ai-company-kit' && 'probe-evaluated' || 'probe-other' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: true
