@@ -10,6 +10,8 @@
 // The agent harness is Qwen Code CLI: it edits files (auto-edit) but cannot run shell commands,
 // and on macOS runs in the Seatbelt sandbox (no writes outside the project).
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { projectDir, loadConfig } from "../hooks/_lib.mjs";
 
@@ -51,6 +53,15 @@ const args = ["-p", prompt, "--approval-mode", ping ? "plan" : "auto-edit", "--o
 // ponytail: sandbox only on macOS (Seatbelt); on Linux it needs Docker/Podman, add QWEN_SANDBOX=docker there.
 if (process.platform === "darwin") args.push("--sandbox");
 
+// Optional "extra_body" in the worker config (for example OpenRouter provider routing) is sent
+// with every request, through a per-run Qwen settings file.
+let extraEnv = {};
+if (w.extra_body) {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "worker-")), "settings.json");
+  fs.writeFileSync(f, JSON.stringify({ model: { generationConfig: { extra_body: w.extra_body } } }));
+  extraEnv = { QWEN_CODE_SYSTEM_SETTINGS_PATH: f };
+}
+
 const r = spawnSync("qwen", args, {
   cwd: dir,
   stdio: ["ignore", "inherit", "inherit"],
@@ -60,6 +71,7 @@ const r = spawnSync("qwen", args, {
     OPENAI_API_KEY: process.env[w.key_env],
     OPENAI_BASE_URL: w.base_url,
     OPENAI_MODEL: w.model,
+    ...extraEnv,
   },
 });
 if (r.error) die(1, `Worker "${name}" failed: ${r.error.message}`);

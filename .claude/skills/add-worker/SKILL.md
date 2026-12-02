@@ -43,6 +43,8 @@ Show the exact JSON to merge into `.claude/company.json`:
 ```
 
 and remind them `default_engineer` must be `ext-engineer` for workers to be used by default.
+Optional `"extra_body": {...}` on a worker is sent with every request, for example OpenRouter
+provider routing: `{"provider": {"only": ["deepinfra/fp8"], "allow_fallbacks": false}}`.
 
 ## 4. Verify after the owner says it is done
 
