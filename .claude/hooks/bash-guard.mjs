@@ -1,5 +1,6 @@
 // PreToolUse guard for Bash. Blocks production, destructive and irreversible commands,
 // and gates external AI workers (Codex CLI, Gemini CLI) behind the owner config and G2.
+import { spawnSync } from "node:child_process";
 import { readInput, projectDir, loadState, loadConfig, deny, allowSilently, codeUnlocked } from "./_lib.mjs";
 
 const input = readInput();
@@ -10,6 +11,24 @@ const state = loadState(dir);
 const config = loadConfig(dir);
 const agent = input.agent_type || null;
 const g4 = state && state.gates && state.gates.G4_production === "approved";
+
+// Local stand-ins for GitHub branch protection (not available on private repos on GitHub Free).
+// Called only when a rule's regex already matched, so normal commands pay nothing.
+const sh = (bin, args) => spawnSync(bin, args, { cwd: dir, encoding: "utf8", timeout: 20000 });
+const onMain = () => /^(main|master)$/.test((sh("git", ["branch", "--show-current"]).stdout || "").trim());
+const VALUE_FLAGS = new Set(["-b", "--body", "-F", "--body-file", "-t", "--subject", "-A", "--author-email", "--match-head-commit", "-R", "--repo"]);
+const prChecksGreen = () => {
+  const tail = (cmd.match(/\bgh\s+pr\s+merge\b([^;&|]*)/) || [])[1] || "";
+  const args = tail.replace(/"[^"]*"|'[^']*'/g, "Q").split(" ").filter(Boolean);
+  let pr = [];
+  let repo = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "-R" || args[i] === "--repo") repo = ["-R", args[++i]];
+    else if (VALUE_FLAGS.has(args[i])) i++;
+    else if (!args[i].startsWith("-") && !pr.length) pr = [args[i]];
+  }
+  return sh("gh", ["pr", "checks", ...pr, ...repo]).status === 0; // 0 = every check passed
+};
 
 const ESCALATE = " Escalate to the owner through the Chief of Staff with options and a recommendation.";
 
@@ -42,6 +61,25 @@ const rules = [
   {
     test: /\bgit\s+push\b(?:\s+\S+)*\s+(?:\S+:)?(?:refs\/heads\/)?(main|master)(\s|;|&|$)/,
     reason: "Do not push to main directly. Push a feature branch and open a PR; CI must be green.",
+  },
+
+  {
+    test: /\bgit\s+push\b/,
+    when: onMain,
+    reason: "You are on main. Commit on a feature branch, push that branch and open a PR.",
+  },
+  {
+    test: /\bgh\s+pr\s+merge\b.*\s--admin\b/,
+    reason: "gh pr merge --admin bypasses review and checks. Owner-only.",
+  },
+  {
+    test: /\bgh\s+api\b.*\/pulls\/\d+\/merge\b/,
+    reason: "Merge with gh pr merge, so the CI check runs first.",
+  },
+  {
+    test: /\bgh\s+pr\s+merge\b/,
+    when: () => !prChecksGreen(),
+    reason: "Not every CI check of this PR is green (gh pr checks). Wait for green, or fix and push again.",
   },
 
   // ---------- guardrails on GitHub itself ----------
