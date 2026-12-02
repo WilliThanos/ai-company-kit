@@ -2,7 +2,7 @@
 name: architect
 description: Solutions architect (CTO role). Use in Assessment for technical feasibility (docs/01-feasibility.md) and in Planning for architecture, ADRs, environments and test strategy (docs/03-architecture.md, docs/adr/).
 tools: Read, Grep, Glob, Write, Edit, WebSearch, WebFetch
-model: opus
+model: sonnet
 effort: high
 color: purple
 memory: project

@@ -2,7 +2,7 @@
 name: product-manager
 description: Product manager for the Planning phase. Use after G1 to write the PRD (docs/02-prd.md) and, once the architecture exists, to split it into small testable stories (docs/stories/).
 tools: Read, Grep, Glob, Write, Edit
-model: opus
+model: sonnet
 effort: high
 color: blue
 omitClaudeMd: true

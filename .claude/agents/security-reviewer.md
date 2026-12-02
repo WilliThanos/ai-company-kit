@@ -2,7 +2,7 @@
 name: security-reviewer
 description: Application and cloud security reviewer. Use in Planning for the threat model and before every staging release for a security review of the changes. Writes under docs/security/.
 tools: Read, Grep, Glob, Bash, Write, Edit, WebSearch, WebFetch
-model: opus
+model: sonnet
 effort: high
 color: red
 omitClaudeMd: true

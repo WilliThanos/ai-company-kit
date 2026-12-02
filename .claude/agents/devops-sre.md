@@ -2,7 +2,7 @@
 name: devops-sre
 description: DevOps and SRE engineer. Use for story S-000 (walking skeleton, Makefile, CI, staging pipeline), infrastructure stories, staging releases, release notes and rollback plans, and post-production health checks.
 tools: Read, Grep, Glob, Edit, Write, Bash, WebSearch, WebFetch
-model: inherit
+model: sonnet
 effort: high
 color: orange
 memory: project
