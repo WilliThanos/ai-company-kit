@@ -28,6 +28,14 @@ testing, staging, sampai production. Lu cuma diminta keputusan di gate yang pent
   (atau lu sendiri yang trigger, lewat `production_trigger: owner`).
 - **Event log buat dashboard:** `.company/events.jsonl`.
 
+## CFO: biaya model keliatan dan bisa diramal
+
+- Agent `cfo` ngecek biaya di assessment (G1) dan planning (G2): biaya bikin, biaya jalan per bulan,
+  model per role, dan muat nggak di `budget.monthly_usd`. Di fase operate dia bikin laporan belanja:
+  per agent, story, dan target, ramalan saldo akhir bulan, anomali, dan rekomendasi hemat.
+- CFO cuma kasih saran. Dia nggak bisa ngubah budget, batas key, atau model. Hard stop tetap di kode
+  dan di batas kredit per key provider (misalnya OpenRouter). Dia cuma nulis di `docs/finance/`.
+
 ## Yang baru di v3: worker luar, review lintas model, laporan BOD
 
 - **Yang ngoding model lain.** `ext-engineer` (Claude) cuma jadi tech lead: kasih task, baca
@@ -73,7 +81,7 @@ targets/001-waitlist.md  target pertama, siap dipakai
   settings.json          permissions + hooks
   agents/                analyst, architect, product-manager, engineer, ext-engineer,
                          codex-engineer, gemini-researcher, qa-engineer, board-reviewer,
-                         codex-reviewer, security-reviewer, devops-sre
+                         codex-reviewer, security-reviewer, devops-sre, cfo
   workers/run-worker.mjs satu-satunya jalan buat worker luar (DeepSeek, Qwen, ...)
   skills/                /setup, /add-worker, /target, /next-step, /progress, /retro
   hooks/                 phase-guard, bash-guard, quality-gate, event-log, session-context, selftest
@@ -97,6 +105,8 @@ targets/001-waitlist.md  target pertama, siap dipakai
 | `external_workers.codex` | `true` / `false` | Boleh pakai Codex CLI |
 | `external_workers.gemini` | `true` / `false` | Boleh pakai Gemini CLI |
 | `multi_model_review` | `true` / `false` | Review arsitektur multi-model (PAL MCP) sebelum G2 |
+| `budget.monthly_usd` | angka / `null` | Batas belanja model per bulan dalam USD (`null` = belum diset). Dibaca `cfo` |
+| `budget.provider` | `openrouter` / ... | Tempat bayar model |
 
 File ini owner-managed: edit manual, agent nggak bisa ngubah.
 

@@ -9,5 +9,9 @@
   "multi_model_review": false,
   "workers": {},
   "default_worker": "",
-  "review_panel": ["claude", "codex"]
+  "review_panel": ["claude", "codex"],
+  "budget": {
+    "monthly_usd": null,
+    "provider": "openrouter"
+  }
 }

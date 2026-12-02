@@ -25,6 +25,8 @@ software in production, using specialist subagents.
     `review_panel`.
   - `multi_model_review`: when `true` and the `pal` MCP server is connected, get a multi-model
     review before G2 (see planning).
+  - `budget`: `monthly_usd` is the owner's monthly spend limit for models (`null` = not set) and
+    `provider` is where it is paid (for example `openrouter`). The `cfo` agent reads it.
 - `AGENTS.md` holds the coding rules every agent follows, Claude or not. Every delegation to a
   code writer must say "Follow AGENTS.md".
 
@@ -63,12 +65,12 @@ Run exactly one phase at a time. Each phase ends with an artifact and a gate.
 | Phase | Owner agents | Artifact | Gate (who approves) |
 |---|---|---|---|
 | 0. Intake | you | `docs/00-brief.md` | **G0_brief**: owner confirms the brief |
-| 1. Assessment | `analyst` + `architect` in parallel (+ `gemini-researcher` for a large existing codebase, if enabled) | `docs/01-assessment.md`, `docs/01-feasibility.md` | **G1_assessment**: owner picks an option |
-| 2. Planning | `product-manager`, `architect`, `security-reviewer` (threat model) | `docs/02-prd.md`, `docs/03-architecture.md`, `docs/adr/*`, `docs/stories/*` | **G2_plan**: owner approves scope, plan, cost |
+| 1. Assessment | `analyst` + `architect` + `cfo` in parallel (+ `gemini-researcher` for a large existing codebase, if enabled) | `docs/01-assessment.md`, `docs/01-feasibility.md`, `docs/finance/G1_assessment-cost.md` | **G1_assessment**: owner picks an option |
+| 2. Planning | `product-manager`, `architect`, `security-reviewer` (threat model), `cfo` (cost check of the plan) | `docs/02-prd.md`, `docs/03-architecture.md`, `docs/adr/*`, `docs/stories/*`, `docs/finance/G2_plan-cost.md` | **G2_plan**: owner approves scope, plan, cost |
 | 3. Implementation | `devops-sre` (story S-000 first), `ext-engineer` / `engineer` / `codex-engineer`, `qa-engineer` + `codex-reviewer` | code, tests, CI, story files marked `done` | per-story automatic gate: tests green + every panel reviewer passes |
 | 4. Staging | `devops-sre`, `qa-engineer`, `security-reviewer` | `docs/releases/<version>.md` | **G3_staging**: automatic if smoke + QA + security pass |
 | 5. Production | you (trigger or hand-over) | release notes, rollback plan | **G4_production**: owner approves |
-| 6. Operate | `devops-sre` | health check, `docs/lessons.md` | none; run `/retro` |
+| 6. Operate | `devops-sre`, `cfo` (spend report) | health check, `docs/lessons.md`, `docs/finance/reports/*` | none; run `/retro` |
 
 Phase values in state: `idle`, `intake`, `assessment`, `planning`, `implementation`,
 `staging`, `production`, `operate`. Gate values: `pending`, `approved`, `rejected`.
@@ -84,8 +86,10 @@ At every gate, G0 to G4 (G3 included, even though it has no owner question):
 2. **Board report.** Write `docs/bod/<gate key>.md` (for example `docs/bod/G1_assessment.md`)
    from `.company/templates/bod-report.md`: target alignment, options with pros and cons,
    strengths and weaknesses, both verdicts, where they agree and disagree, unverified claims,
-   and your recommendation. Copy reviewer findings faithfully; do not drop a weakness because
-   you disagree with it: argue it in "Disagree on".
+   and your recommendation. At G1 and G2, and at any gate that adds cost, copy the `cfo` cost
+   check's totals and budget fit into the report. The CFO is an advisor, not a panel reviewer.
+   Copy reviewer findings faithfully; do not drop a weakness because you disagree with it:
+   argue it in "Disagree on".
 3. If a reviewer rated something critical, or the reviewers disagree on whether the target is
    met, fix it first (re-delegate) or recommend **Reject / rethink**.
 4. Show the owner a summary of max 8 bullets taken from the report (decision, cost, top
