@@ -17,7 +17,8 @@ const configLine =
   `default_engineer=${config.default_engineer}, external_workers=${workers.length ? workers.join("+") : "none"}, ` +
   `multi_model_review=${config.multi_model_review}, ` +
   `workers=${Object.keys(config.workers || {}).join("+") || "none"} (default_worker=${config.default_worker || "none"}), ` +
-  `review_panel=${(config.review_panel || []).join("+")}`;
+  `review_panel=${(config.review_panel || []).join("+")}, ` +
+  `budget=${config.budget?.monthly_usd ?? "not set"} USD/month via ${config.budget?.provider || "n/a"}`;
 
 let context;
 if (!state || !state.target) {

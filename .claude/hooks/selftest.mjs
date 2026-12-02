@@ -123,6 +123,10 @@ try {
   pg("board-reviewer writes review", "docs/reviews/G1_assessment-claude.md", "board-reviewer", "allow");
   pg("board-reviewer writes code", "src/x.ts", "board-reviewer", "deny");
   pg("codex-reviewer writes code", "src/x.ts", "codex-reviewer", "deny");
+  pg("cfo writes cost check", "docs/finance/G2_plan-cost.md", "cfo", "allow");
+  pg("cfo writes code", "src/x.ts", "cfo", "deny");
+  pg("cfo edits company state", ".company/state.json", "cfo", "deny");
+  pg("cfo edits owner budget", ".claude/company.json", "cfo", "deny");
 
   console.log("== phase-guard: Board report before gate approval ==");
   setState({ phase: "assessment", gates: { G0_brief: "approved" } });
@@ -338,6 +342,10 @@ try {
   setConfig({ workers: { deepseek: {} }, default_worker: "deepseek", review_panel: ["claude", "codex"] });
   ctx = JSON.parse(run("session-context.mjs", { hook_event_name: "SessionStart" }).out).hookSpecificOutput.additionalContext;
   expect("context has workers and review panel", ctx.includes("workers=deepseek") && ctx.includes("review_panel=claude+codex"), true);
+  expect("context says budget not set", ctx.includes("budget=not set"), true);
+  setConfig({ budget: { monthly_usd: 50, provider: "openrouter" } });
+  ctx = JSON.parse(run("session-context.mjs", { hook_event_name: "SessionStart" }).out).hookSpecificOutput.additionalContext;
+  expect("context has budget", ctx.includes("budget=50 USD/month via openrouter"), true);
 } finally {
   fs.rmSync(proj, { recursive: true, force: true });
 }
