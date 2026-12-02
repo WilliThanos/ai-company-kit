@@ -297,6 +297,35 @@ try {
   });
   expect("bad input never blocks", bad.status, 0);
 
+  console.log("== event-log: other models as workers ==");
+  fs.rmSync(logFile, { force: true });
+  setState({ phase: "implementation", gates: { G2_plan: "approved" }, current_story: "S-003" });
+  setConfig({ workers: { ds: { model: "deepseek-chat", provider: "DeepSeek" }, mystery: { model: "llama-3" } } });
+  const wbash = (hook, agent, command, id) =>
+    run("event-log.mjs", { hook_event_name: hook, tool_name: "Bash", agent_type: agent, agent_id: "p1", tool_use_id: id, tool_input: { command } });
+  wbash("PreToolUse", "codex-reviewer", "codex exec --sandbox read-only -m gpt-5-codex \"review SECRET_TASK\"", "toolu_c1");
+  wbash("PostToolUse", "codex-reviewer", "codex exec --sandbox read-only \"x\"", "toolu_c1");
+  wbash("PreToolUse", "ext-engineer", "node .claude/workers/run-worker.mjs ds <<'EOF'\nimplement\nEOF", "toolu_d1");
+  wbash("PostToolUseFailure", "ext-engineer", "node .claude/workers/run-worker.mjs ds", "toolu_d1");
+  wbash("PreToolUse", "gemini-researcher", "git ls-files | gemini -p \"q\"", "toolu_g1");
+  wbash("PreToolUse", "ext-engineer", "node .claude/workers/run-worker.mjs mystery", "toolu_m1");
+  wbash("PreToolUse", "ext-engineer", "node .claude/workers/run-worker.mjs ds --ping", "toolu_p1");
+  wbash("PostToolUse", "engineer", "make test", "toolu_t1");
+  const w = fs.readFileSync(logFile, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const of = (name, id) => w.filter((e) => e.event === name && e.agent_id === id);
+  const cs = of("WorkerStart", "w-toolu_c1")[0] || {};
+  expect("codex start: vendor, model, parent, story", [cs.vendor, cs.model, cs.parent, cs.parent_id, cs.story].join(), "codex,gpt-5-codex,codex-reviewer,p1,S-003");
+  expect("codex reviewer activity = review", (of("WorkerActivity", "w-toolu_c1")[0] || {}).action, "review");
+  expect("codex stop = done", (of("WorkerStop", "w-toolu_c1")[0] || {}).status, "done");
+  const ds = of("WorkerStart", "w-toolu_d1")[0] || {};
+  expect("run-worker vendor/model from config", [ds.agent, ds.vendor, ds.model].join(), "ds,deepseek,deepseek-chat");
+  expect("failed worker run stops with error", (of("WorkerStop", "w-toolu_d1")[0] || {}).status, "error");
+  expect("gemini = search", [(of("WorkerStart", "w-toolu_g1")[0] || {}).vendor, (of("WorkerActivity", "w-toolu_g1")[0] || {}).action].join(), "gemini,search");
+  expect("unknown model -> vendor other", (of("WorkerStart", "w-toolu_m1")[0] || {}).vendor, "other");
+  expect("--ping is not a worker run", of("WorkerStart", "w-toolu_p1").length, 0);
+  expect("plain Bash PostToolUse logs nothing", w.filter((e) => e.event === "PostToolUse").length, 0);
+  expect("worker prompt text never logged", JSON.stringify(w).includes("SECRET_TASK"), false);
+
   console.log("== session-context ==");
   setState();
   let ctx = JSON.parse(run("session-context.mjs", { hook_event_name: "SessionStart" }).out).hookSpecificOutput.additionalContext;

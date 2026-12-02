@@ -106,7 +106,7 @@ File ini owner-managed: edit manual, agent nggak bisa ngubah.
   independen, CI, dan branch protection. Jangan matiin branch protection.
 - Semua jalan pakai kuota Claude lu, plus kuota Codex/Gemini kalau dinyalain.
 - Template Makefile dan workflow sengaja gagal sampai S-000 selesai.
-- Kit ini udah dites di level hook dan config (`claude doctor` bersih, self-test 100/100),
+- Kit ini udah dites di level hook dan config (`claude doctor` bersih, self-test lulus semua),
   tapi siklus penuh dengan model baru kebukti setelah run pertama lu.
 
 ## Nyambung ke dashboard
@@ -119,3 +119,16 @@ Tiap baris di `.company/events.jsonl`:
 
 `SubagentStart`/`SubagentStop` = karakter masuk/keluar kantor, `PreToolUse` = lagi kerja,
 `Notification` = nunggu lu. Tinggal di-tail ke frontend (Phaser + React) lewat WebSocket.
+
+AI lain (Codex, Gemini, worker `run-worker.mjs` kayak DeepSeek/Qwen) muncul sebagai karakter
+sendiri. Hook `event-log` nangkep perintah Bash yang jalanin mereka dan nulis:
+
+```json
+{"event":"WorkerStart","agent_id":"w-…","agent":"ds","vendor":"deepseek","model":"deepseek-chat","parent":"ext-engineer","parent_id":"…","story":"S-003","task":"implement"}
+{"event":"WorkerActivity","agent_id":"w-…","action":"edit|review|search","detail":"S-003"}
+{"event":"WorkerStop","agent_id":"w-…","status":"done|error"}
+```
+
+`vendor` diambil dari `vendor`/nama/model worker di `company.json` (fallback `other`). Prompt-nya
+nggak pernah ikut ke-log. Kalau run-nya ditolak `bash-guard`, `WorkerStop` nggak ada: dashboard
+buang worker itu waktu parent-nya `SubagentStop`.
